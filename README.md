@@ -10,6 +10,7 @@ A lightweight image viewer modeled on the Windows 10 Photo Viewer, written in Py
 - "Fit to window" by default: images larger than the window are scaled down and smaller images are scaled up, keeping the aspect ratio, until one side touches the window edge
 - Mouse-wheel zoom and drag-to-pan when zoomed in; Ctrl+0 returns to fit to window
 - Slideshow (F5 / F11 / F12 for full screen) with eight interval steps from 1 to 30 seconds; Space pauses / resumes. After leaving full screen the window stays maximized
+- "Start all slideshows" / "Stop all slideshows" buttons: start or stop the slideshow in every open PhotoViewer window at once. Each window goes full screen on the monitor it is on; after stopping, the windows stay open and maximized
 - "Close all images" button: closes every open PhotoViewer window at once (the other windows are closed normally, not killed)
 - Delete key: moves the image to the Recycle Bin and automatically shows the next one (also works during a slideshow)
 - Rotate 90° left / right: the rotation is written back to the file, so it persists after reopening
@@ -32,7 +33,7 @@ A lightweight image viewer modeled on the Windows 10 Photo Viewer, written in Py
 | Ctrl+O / Ctrl+Shift+O | Open image / open folder |
 | Ctrl+0 | Fit to window |
 
-The right-click menu also has: slideshow speed, open containing folder, rotate 90° left / right, copy image, delete image and close all images.
+The right-click menu also has: slideshow speed, open containing folder, rotate 90° left / right, copy image, delete image, start / stop all slideshows and close all images.
 
 ---
 

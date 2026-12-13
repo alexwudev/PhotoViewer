@@ -57,6 +57,18 @@ def folder_then_name_key(p):
 
 # ---- Windows shell helpers ----
 
+def _register_message(name):
+    """Window message id shared by every PhotoViewer process; 0 when unavailable."""
+    if sys.platform != "win32":
+        return 0
+    import ctypes
+    return ctypes.windll.user32.RegisterWindowMessageW(name)
+
+
+WM_START_ALL = _register_message("PhotoViewer.StartAllSlideshows")
+WM_STOP_ALL = _register_message("PhotoViewer.StopAllSlideshows")
+
+
 def send_to_recycle_bin(path):
     """Move a file to the Recycle Bin. Raises OSError on failure."""
     if sys.platform != "win32":
@@ -581,7 +593,7 @@ class PhotoViewer(QMainWindow):
     def __init__(self, initial=None):
         super().__init__()
         self.setWindowTitle("Photo Viewer")
-        self.resize(1100, 750)
+        self.resize(1260, 750)  # wide enough for the whole toolbar
 
         self.files = []
         self.index = -1
@@ -675,6 +687,9 @@ class PhotoViewer(QMainWindow):
         tb.addSeparator()
         a = QAction("\u5168\u87a2\u5e55\u5e7b\u71c8\u7247 (F5/F11/F12)", self); a.triggered.connect(self.toggle_slideshow); tb.addAction(a)
         tb.addSeparator()
+        a = QAction("\u25b6 \u5168\u90e8\u958b\u59cb\u64ad\u653e\u6295\u5f71\u7247", self); a.triggered.connect(self.start_all_slideshows); tb.addAction(a)
+        a = QAction("\u23f9 \u6295\u5f71\u7247\u5168\u90e8\u505c\u6b62\u4e26\u9000\u51fa", self); a.triggered.connect(self.stop_all_slideshows); tb.addAction(a)
+        tb.addSeparator()
         a = QAction("\u95dc\u9589\u5168\u90e8\u5716\u7247", self); a.triggered.connect(self.close_all_viewers); tb.addAction(a)
 
     def _build_shortcuts(self):
@@ -754,9 +769,49 @@ class PhotoViewer(QMainWindow):
             menu.addAction("\u96e2\u958b\u5e7b\u71c8\u7247\u6a21\u5f0f", self.stop_slideshow)
         else:
             menu.addAction("\u95dc\u9589 PhotoViewer", self.close)
+        menu.addSeparator()
+        menu.addAction("\u25b6 \u5168\u90e8\u958b\u59cb\u64ad\u653e\u6295\u5f71\u7247", self.start_all_slideshows)
+        menu.addAction("\u23f9 \u6295\u5f71\u7247\u5168\u90e8\u505c\u6b62\u4e26\u9000\u51fa", self.stop_all_slideshows)
         menu.addAction("\u95dc\u9589\u5168\u90e8\u5716\u7247", self.close_all_viewers)
 
         menu.exec(self.view.mapToGlobal(pos))
+
+    def start_all_slideshows(self):
+        """Start (or resume) the slideshow in every open PhotoViewer window."""
+        self._broadcast(WM_START_ALL, self._join_slideshow)
+
+    def stop_all_slideshows(self):
+        """Stop the slideshow in every open PhotoViewer window; the windows stay open."""
+        self._broadcast(WM_STOP_ALL, self._leave_slideshow)
+
+    def _broadcast(self, msg, local_action):
+        if msg:
+            import ctypes
+            # HWND_BROADCAST reaches this window too, so it is handled in nativeEvent
+            if ctypes.windll.user32.PostMessageW(0xFFFF, msg, 0, 0):
+                return
+        local_action()
+
+    def _join_slideshow(self):
+        if self.slideshow_active:
+            self.resume_slideshow()
+        else:
+            self.start_slideshow()
+
+    def _leave_slideshow(self):
+        if self.slideshow_active:
+            self.stop_slideshow()
+
+    def nativeEvent(self, event_type, message):
+        if WM_START_ALL and event_type == b"windows_generic_MSG":
+            from ctypes import wintypes
+            msg = wintypes.MSG.from_address(int(message)).message
+            # run after this event returns: changing the window state sends more messages
+            if msg == WM_START_ALL:
+                QTimer.singleShot(0, self._join_slideshow)
+            elif msg == WM_STOP_ALL:
+                QTimer.singleShot(0, self._leave_slideshow)
+        return False, 0
 
     def close_all_viewers(self):
         """Close this window and every other running PhotoViewer instance."""
